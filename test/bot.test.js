@@ -208,7 +208,10 @@ const FORM = { token: 'EAA' + 'x'.repeat(40), phoneId: '5550001', accountId: '77
 const link = async (t, phone, extra = {}) => {
   const calls = [];
   const more = {
-    settle: 1, tries: 5, tunnel: async () => ({ url: 'https://calm-sky.trycloudflare.com', stop() { extra.stopped = true; } }),
+    settle: 1, tries: 5, tunnel: async (root, port, down) => {
+      if (extra.refusals-- > 0) throw new Error('Cloudflare did not give an address.');
+      return { url: 'https://calm-sky.trycloudflare.com', stop() { extra.stopped = true; down(); } };
+    },
     fetchImpl: async (url, o = {}) => {
       calls.push({ url: String(url), body: o.body && JSON.parse(o.body), auth: o.headers?.Authorization });
       if (extra.fail?.(String(url))) return new Response(JSON.stringify({ error: { message: 'Session has expired', code: 190 } }), { status: 401 });
@@ -260,7 +263,7 @@ test('test number: an expired token is explained', async t => {
 test('test number: waits for a slow address, and gives up cleanly', async t => {
   const phone = { display_phone_number: '+1 555-010-0000', verified_name: 'Test Number' };
   let checks = 0;
-  const slow = await link(t, phone, { unreachable: () => ++checks < 6 });
+  const slow = await link(t, phone, { refusals: 2, unreachable: () => ++checks < 6 });
   await slow.post(FORM);
   await slow.app.link.running;
   assert.equal((await slow.status()).state, 'waiting');

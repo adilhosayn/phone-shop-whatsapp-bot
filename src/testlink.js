@@ -87,14 +87,14 @@ class TestLink {
     this.number = info.display_phone_number;
     const port = await this.open();
     if (!this.link) {
-      this.link = await this.tunnel(this.root, port, () => { this.link = null; this.state = 'error'; this.error = 'The connection to the internet dropped. Press Connect again.'; });
+      this.link = await this.#address(port);
       await wait(this.settle);
     }
     const { url } = this.link;
     // Cloudflare can take many minutes to publish a new address, and Meta cannot reach it before then.
     for (let i = 0; !(await this.#reachable(url)); i++) {
       if (!this.link) throw new Error(this.error);
-      if (i >= this.tries) { this.link.stop(); this.link = null; throw new Error('Cloudflare gave an address that never opened. Try again later.'); }
+      if (i >= this.tries) { const { link } = this; this.link = null; link.stop(); throw new Error('Cloudflare gave an address that never opened. Try again later.'); }
       this.waitingForAddress = true;
       await wait(this.settle);
     }
@@ -107,6 +107,22 @@ class TestLink {
     } catch (e) { told = e.message; }
     if (told && fs.existsSync(this.receivedFile)) throw new Error(`Meta did not accept the new address: ${told}`);
     this.state = 'waiting';
+  }
+
+  // Cloudflare's free service often fails to answer the first time, so ask up to three times.
+  async #address(port) {
+    for (let left = 2; ; left--) {
+      try {
+        const link = await this.tunnel(this.root, port, () => {
+          if (this.link !== link) return; // closed on purpose
+          this.link = null; this.state = 'error'; this.error = 'The connection to the internet dropped. Press Connect again.';
+        });
+        return link;
+      } catch (e) {
+        if (!left || /missing/.test(e.message)) throw e;
+        await wait(this.settle);
+      }
+    }
   }
 
   // This PC may remember for a while that the address did not exist, so public DNS counts too.
