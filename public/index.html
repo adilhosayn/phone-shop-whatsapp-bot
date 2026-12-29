@@ -63,7 +63,7 @@ async function load(full){let d;try{d=await(await fetch('/api/stock')).json()}ca
 const TF=['token','phoneId','accountId','secret'];
 let formError='';
 function test(t,live){$('test').hidden=live;if(live)return;const n=t.number?' ('+t.number+')':'';
- $('tstate').textContent=formError||t.error||{off:'Not connected',connecting:'Connecting, this can take a minute...',waiting:'Ready'+n+'. Send it a message from your phone.',working:'Working'+n}[t.state]||'';$('tstate').className=formError||t.error?'bad':'';
+ $('tstate').textContent=formError||t.error||{off:'Not connected',connecting:t.slow?'Waiting for Cloudflare to open the address. This can take 20 minutes.':'Connecting, this can take a minute...',waiting:'Ready'+n+'. Send it a message from your phone.',working:'Working'+n}[t.state]||'';$('tstate').className=formError||t.error?'bad':'';
  TF.forEach(k=>$(k).placeholder=t.saved[k]?'Saved. Leave blank to keep it.':'');$('connect').disabled=t.state==='connecting';
  $('hook').hidden=!(t.callback&&t.firstTime&&t.state!=='connecting');if($('cb').value!==t.callback)$('cb').value=t.callback;if($('vt').value!==t.verifyToken)$('vt').value=t.verifyToken}
 $('cb').onfocus=$('vt').onfocus=e=>e.target.select();

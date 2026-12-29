@@ -26,7 +26,7 @@ const readBody = (req, limit) => new Promise((ok, no) => {
   req.on('error', no);
 });
 
-function createApp({ root = ROOT, env = readEnv(path.join(root, '.env')), fetchImpl = fetch, tunnel, settle } = {}) {
+function createApp({ root = ROOT, env = readEnv(path.join(root, '.env')), fetchImpl = fetch, tunnel, settle, tries } = {}) {
   const settingsFile = path.join(root, 'shop-settings.json');
   const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''));
   const catalogue = new Catalogue({ file: path.join(root, 'catalogue.csv'), sheetLink: settings.googleSheetLink || env.GOOGLE_SHEET_LINK || '', fetchImpl });
@@ -52,7 +52,7 @@ function createApp({ root = ROOT, env = readEnv(path.join(root, '.env')), fetchI
   const liveBot = new Bot({ catalogue, settings, chats });
   let whatsapp = null;
   const link = new TestLink({
-    root, env, fetchImpl, tunnel, settle,
+    root, env, fetchImpl, tunnel, settle, tries,
     open: async () => {
       makeWhatsApp();
       if (!webhook.listening) await new Promise((ok, no) => { webhook.once('error', no); webhook.listen(Number(env.WEBHOOK_PORT) || 3101, '127.0.0.1', ok); });

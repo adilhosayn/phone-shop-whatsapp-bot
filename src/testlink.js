@@ -35,8 +35,8 @@ function startTunnel(root, port, onDown) {
 }
 
 class TestLink {
-  constructor({ root, env, fetchImpl, open, tunnel = startTunnel, settle = 3000 }) {
-    Object.assign(this, { root, env, fetchImpl, open, tunnel, settle });
+  constructor({ root, env, fetchImpl, open, tunnel = startTunnel, settle = 10000, tries = 150 }) {
+    Object.assign(this, { root, env, fetchImpl, open, tunnel, settle, tries });
     this.state = 'off'; // off, connecting, waiting (for the first message), working, error
     this.error = '';
     this.number = '';
@@ -45,7 +45,7 @@ class TestLink {
 
   status() {
     return {
-      state: this.state, error: this.error, number: this.number,
+      state: this.state, error: this.error, slow: this.state === 'connecting' && Boolean(this.waitingForAddress), number: this.number,
       saved: Object.fromEntries(Object.entries(FIELDS).map(([k, [name]]) => [k, Boolean(this.env[name])])),
       callback: this.link ? `${this.link.url}/webhook` : '', verifyToken: this.link ? this.env.WHATSAPP_VERIFY_TOKEN : '',
       firstTime: !fs.existsSync(this.receivedFile),
@@ -78,6 +78,7 @@ class TestLink {
   async #connect() {
     this.state = 'connecting';
     this.error = '';
+    this.waitingForAddress = false;
     const info = await this.#graph(`${this.env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,account_mode`);
     const digits = String(info.display_phone_number || '').replace(/\D/g, '');
     if (!(info.account_mode === 'SANDBOX' || /^test number$/i.test(info.verified_name || '') || /^1555/.test(digits))) {
@@ -90,12 +91,14 @@ class TestLink {
       await wait(this.settle);
     }
     const { url } = this.link;
-    let up = false;
-    for (let i = 0; i < 15 && !up; i++) {
-      up = await this.fetchImpl(`${url}/health`, { signal: AbortSignal.timeout(5000) }).then(r => r.ok, () => false);
-      if (!up) await wait(this.settle);
+    // Cloudflare can take many minutes to publish a new address, and Meta cannot reach it before then.
+    for (let i = 0; !(await this.#reachable(url)); i++) {
+      if (!this.link) throw new Error(this.error);
+      if (i >= this.tries) { this.link.stop(); this.link = null; throw new Error('Cloudflare gave an address that never opened. Try again later.'); }
+      this.waitingForAddress = true;
+      await wait(this.settle);
     }
-    // This PC's own DNS can lag behind, so Meta is still asked even when the check above fails.
+    this.waitingForAddress = false;
     const hook = { override_callback_uri: `${url}/webhook`, verify_token: this.env.WHATSAPP_VERIFY_TOKEN };
     let told = '';
     try {
@@ -104,6 +107,14 @@ class TestLink {
     } catch (e) { told = e.message; }
     if (told && fs.existsSync(this.receivedFile)) throw new Error(`Meta did not accept the new address: ${told}`);
     this.state = 'waiting';
+  }
+
+  // This PC may remember for a while that the address did not exist, so public DNS counts too.
+  async #reachable(url) {
+    const ok = await this.fetchImpl(`${url}/health`, { signal: AbortSignal.timeout(5000) }).then(r => r.ok, () => false);
+    if (ok) return true;
+    return this.fetchImpl(`https://dns.google/resolve?name=${new URL(url).hostname}&type=A`, { signal: AbortSignal.timeout(5000) })
+      .then(r => r.json()).then(d => d.Status === 0 && d.Answer?.length > 0, () => false);
   }
 
   received() {

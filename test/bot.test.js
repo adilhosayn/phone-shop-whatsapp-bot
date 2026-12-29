@@ -208,10 +208,11 @@ const FORM = { token: 'EAA' + 'x'.repeat(40), phoneId: '5550001', accountId: '77
 const link = async (t, phone, extra = {}) => {
   const calls = [];
   const more = {
-    settle: 1, tunnel: async () => ({ url: 'https://calm-sky.trycloudflare.com', stop() {} }),
+    settle: 1, tries: 5, tunnel: async () => ({ url: 'https://calm-sky.trycloudflare.com', stop() { extra.stopped = true; } }),
     fetchImpl: async (url, o = {}) => {
       calls.push({ url: String(url), body: o.body && JSON.parse(o.body), auth: o.headers?.Authorization });
       if (extra.fail?.(String(url))) return new Response(JSON.stringify({ error: { message: 'Session has expired', code: 190 } }), { status: 401 });
+      if (/health|dns\.google/.test(url) && extra.unreachable?.()) throw new Error('no such host');
       return new Response(JSON.stringify(/fields=/.test(url) ? phone : { success: true }));
     },
   };
@@ -255,4 +256,18 @@ test('test number: an expired token is explained', async t => {
   await a.post(FORM);
   await a.app.link.running;
   assert.match((await a.status()).error, /token has expired/);
+});
+test('test number: waits for a slow address, and gives up cleanly', async t => {
+  const phone = { display_phone_number: '+1 555-010-0000', verified_name: 'Test Number' };
+  let checks = 0;
+  const slow = await link(t, phone, { unreachable: () => ++checks < 6 });
+  await slow.post(FORM);
+  await slow.app.link.running;
+  assert.equal((await slow.status()).state, 'waiting');
+  const extra = { unreachable: () => true };
+  const never = await link(t, phone, extra);
+  await never.post(FORM);
+  await never.app.link.running;
+  assert.match((await never.status()).error, /never opened/);
+  assert.ok(extra.stopped && never.calls.every(c => !c.body));
 });
