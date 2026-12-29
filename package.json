@@ -1,0 +1,9 @@
+{
+  "name": "phone-shop-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WhatsApp stock assistant for a phone shop. No dependencies.",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js", "test": "node --test" },
+  "engines": { "node": ">=18" }
+}

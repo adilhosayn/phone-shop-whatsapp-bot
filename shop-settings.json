@@ -1,0 +1,11 @@
+{
+  "shopName": "Sample Phone Shop",
+  "address": "",
+  "hours": "",
+  "delivery": "",
+  "payment": "",
+  "warranty": "",
+  "installments": "",
+  "googleSheetLink": "",
+  "pauseAfterOwnerRepliesMinutes": 120
+}

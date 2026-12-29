@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phone shop bot</title>
+<style>
+:root{--ink:#17211d;--mute:#5d6b65;--line:#d9e0dc;--bg:#f3f6f4;--card:#fff;--green:#0b6b50;--warn:#8a4b00;--warnbg:#fff4e0}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;gap:12px;align-items:baseline;padding:16px 24px;background:var(--card);border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}
+#mode{color:var(--mute);font-size:14px}main{display:grid;grid-template-columns:350px minmax(0,1fr);gap:24px;padding:24px;max-width:1500px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}h2{font-size:15px;margin:0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#chat{display:flex;flex-direction:column;height:calc(100vh - 110px);min-height:460px}#log{flex:1;overflow-y:auto;padding:16px;background:#ece5dc;display:flex;flex-direction:column;gap:8px}
+.m{max-width:88%;padding:8px 11px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.in{align-self:flex-end;background:#d5f5c8}.out{align-self:flex-start;background:#fff}
+.note{align-self:center;font-size:13px;color:var(--warn);background:var(--warnbg);padding:4px 10px;border-radius:7px;text-align:center}
+form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;min-width:0}form input{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:inherit;border-radius:7px;padding:7px 13px;cursor:pointer}button:hover{background:var(--bg)}button.main{background:var(--green);border-color:var(--green);color:#fff}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+#right{display:grid;gap:24px;align-content:start;min-width:0}.scroll{overflow:auto;max-height:calc(100vh - 210px)}table{border-collapse:collapse;width:100%;min-width:1136px;table-layout:fixed;font-size:14px}th:nth-child(1){width:178px}th:nth-child(2){width:76px}th:nth-child(3){width:128px}th:nth-child(4){width:68px}th:nth-child(5){width:92px}th:nth-child(6){width:116px}th:nth-child(7){width:82px}th:nth-child(8){width:86px}th:nth-child(9){width:130px}th:nth-child(10){width:180px}th:last-child,td:last-child{position:sticky;right:0;background:var(--card);box-shadow:-1px 0 var(--line)}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 6px;box-shadow:0 1px var(--line)}td{padding:3px;border-bottom:1px solid var(--line)}
+td input{width:100%;border-color:transparent;padding:6px}td input:hover{border-color:var(--line)}tr.sold input{color:var(--mute);text-decoration:line-through}td:last-child{white-space:nowrap}td button{padding:4px 9px;font-size:13px}
+#warn{padding:10px 16px;background:var(--warnbg);color:var(--warn);font-size:14px}#warn:empty,#owner[hidden]{display:none}#warn div+div{margin-top:4px}#msg{font-size:14px;color:var(--mute)}
+#owner li{padding:10px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}#owner ul{margin:0;padding:0;list-style:none}small{color:var(--mute)}
+details,#hook{padding:12px 16px}#hook{border-top:1px solid var(--line)}summary{cursor:pointer}#test p{margin:10px 0;color:var(--mute);font-size:14px}#test label{display:block;font-size:13px;color:var(--mute);margin:8px 0}#test label input{display:block;width:100%;color:var(--ink);margin-top:3px}#tf{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-bottom:8px}#tstate{font-size:14px;color:var(--mute)}#tstate.bad{color:var(--warn)}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:12px}#chat{height:70vh}}
+</style></head><body>
+<header><h1 id="shop">Phone shop bot</h1><span id="mode"></span></header>
+<main>
+<section id="chat"><div class="head"><h2>Try it as a customer</h2><button id="reset">New chat</button></div><div id="log" aria-live="polite"></div>
+<form id="f"><input id="t" aria-label="Message" placeholder="iphone 14 pro available?" autocomplete="off" maxlength="1000"><button class="main">Send</button></form></section>
+<div id="right">
+<section id="owner" hidden><div class="head"><h2>Customers waiting for you</h2></div><ul id="waiting"></ul></section>
+<section id="test"><div class="head"><h2>Test on real WhatsApp</h2><span id="tstate" role="status"></span></div>
+<details id="tbox"><summary>Connect Meta's free test number</summary><p>Copy these from your Meta app. They are saved only on this computer. Your own WhatsApp number is not changed.</p>
+<div id="tf"><label>Access token<input id="token" type="password" autocomplete="off"></label><label>Phone number ID<input id="phoneId" autocomplete="off" inputmode="numeric"></label><label>WhatsApp Business Account ID<input id="accountId" autocomplete="off" inputmode="numeric"></label><label>App secret<input id="secret" type="password" autocomplete="off"></label></div><button id="connect" class="main">Connect</button></details>
+<div id="hook" hidden><b>First time only:</b> in Meta, open WhatsApp, Configuration. Paste these two, press Verify and save, then subscribe to <b>messages</b>.<label>Callback URL<input id="cb" readonly></label><label>Verify token<input id="vt" readonly></label></div></section>
+<section><div class="head"><h2>Your phones</h2><div><span id="msg" role="status"></span> <button id="add">Add phone</button> <button id="save" class="main" disabled>Save</button></div></div><div id="warn"></div>
+<div class="scroll"><table><thead><tr id="hr"></tr></thead><tbody id="rows"></tbody></table></div></section>
+</div></main>
+<script>
+const $=i=>document.getElementById(i),COLS=['model','storage','colour','battery','condition','pta','price','status','notes'];
+const NAMES={model:'Model',storage:'Storage',colour:'Colour',battery:'Battery',condition:'Condition',pta:'PTA',price:'Price',status:'Status',notes:'Notes'};
+let rows=[],dirty=false,sheet=false;
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j};
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+function bubble(text,cls){const b=el('div',{className:cls});text.split(/(\*[^*\n]+\*)/).forEach(s=>b.append(/^\*.+\*$/.test(s)?el('b',{textContent:s.slice(1,-1)}):s));$('log').append(b);$('log').scrollTop=1e9}
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';bubble(t,'m in');
+ if(dirty)bubble('You have unsaved changes, so the bot is still using the old list.','note');
+ try{const r=await post('/api/chat',{text:t});if(r.reply)bubble(r.reply,'m out');if(r.handoff)bubble('Passed to you: '+r.handoff,'note');else if(!r.reply)bubble('No reply needed, so the bot stays quiet.','note')}catch(x){bubble('The bot is not running. Open START-BOT again.','note')}};
+$('reset').onclick=async()=>{await post('/api/reset',{});$('log').textContent='';$('t').focus()};
+const setDirty=v=>{dirty=v;$('save').disabled=!v;if(v)$('msg').textContent='Not saved yet'};
+const isSold=r=>!/^(|available|yes|y|in stock|instock|haan|true)$/i.test(r.status.trim());
+function draw(){$('hr').replaceChildren(...COLS.map(c=>el('th',{textContent:NAMES[c]})),el('th'));
+ $('rows').replaceChildren(...rows.map((r,i)=>{const tr=el('tr',{className:isSold(r)?'sold':''});
+  COLS.forEach(c=>{const inp=el('input',{value:r[c]||'',readOnly:sheet});inp.setAttribute('aria-label',NAMES[c]+', row '+(i+1));inp.oninput=()=>{r[c]=inp.value;setDirty(true);if(c==='status'){tr.className=isSold(r)?'sold':'';sold.textContent=isSold(r)?'Back in stock':'Mark sold'}};const td=el('td',{},inp);tr.append(td)});
+  const sold=el('button',{textContent:isSold(r)?'Back in stock':'Mark sold',onclick:()=>{r.status=isSold(r)?'Available':'Sold';setDirty(true);draw()}});
+  const del=el('button',{textContent:'Remove',onclick:()=>{rows.splice(i,1);setDirty(true);draw()}});
+  tr.append(sheet?el('td'):el('td',{},sold,' ',del));return tr}))}
+async function load(full){let d;try{d=await(await fetch('/api/stock')).json()}catch{$('mode').textContent='The bot is not running. Open START-BOT again.';return}
+ $('shop').textContent=d.shopName||'Phone shop bot';$('mode').textContent=d.whatsapp?'WhatsApp connected':'Test mode: WhatsApp is not connected';sheet=d.source==='sheet';$('add').hidden=$('save').hidden=sheet;
+ if(sheet)$('msg').textContent='From your Google Sheet. Change it there.';
+ $('warn').replaceChildren(...[d.error&&'Problem reading the list: '+d.error+(d.updatedAt?' The bot is using the last good copy.':''),...d.warnings].filter(Boolean).map(w=>el('div',{textContent:w})));
+ test(d.test,d.whatsapp);
+ $('owner').hidden=!d.owner.length;$('waiting').replaceChildren(...d.owner.map(o=>el('li',{},el('div',{},el('b',{textContent:/^\d+$/.test(o.id)?'+'+o.id:o.id}),': '+o.reasons.join(', '),el('br'),el('small',{textContent:'"'+o.text+'"'+(o.about?' about '+o.about:'')+' · '+new Date(o.at).toLocaleString()})),el('button',{textContent:'Done',onclick:async()=>{await post('/api/done',{id:o.id});load()}}))));
+ if(!dirty&&(full||sheet)){rows=d.rows||d.phones.map(p=>({...p,storage:p.storageText,battery:p.battery?p.battery+'%':'',price:p.price?p.price.toLocaleString('en-US'):''}));draw()}}
+const TF=['token','phoneId','accountId','secret'];
+let formError='';
+function test(t,live){$('test').hidden=live;if(live)return;const n=t.number?' ('+t.number+')':'';
+ $('tstate').textContent=formError||t.error||{off:'Not connected',connecting:'Connecting, this can take a minute...',waiting:'Ready'+n+'. Send it a message from your phone.',working:'Working'+n}[t.state]||'';$('tstate').className=formError||t.error?'bad':'';
+ TF.forEach(k=>$(k).placeholder=t.saved[k]?'Saved. Leave blank to keep it.':'');$('connect').disabled=t.state==='connecting';
+ $('hook').hidden=!(t.callback&&t.firstTime&&t.state!=='connecting');if($('cb').value!==t.callback)$('cb').value=t.callback;if($('vt').value!==t.verifyToken)$('vt').value=t.verifyToken}
+$('cb').onfocus=$('vt').onfocus=e=>e.target.select();
+$('connect').onclick=async()=>{try{await post('/api/connect',Object.fromEntries(TF.map(k=>[k,$(k).value])));TF.forEach(k=>$(k).value='');formError=''}catch(x){formError=x.message}load()};
+$('add').onclick=()=>{rows.unshift(Object.fromEntries(COLS.map(c=>[c,c==='status'?'Available':''])));setDirty(true);draw();$('rows').querySelector('input').focus()};
+$('save').onclick=async()=>{try{await post('/api/stock',{rows:rows.filter(r=>COLS.some(c=>c!=='status'&&r[c].trim()))});setDirty(false);$('msg').textContent='Saved. The bot uses it now.';load(true)}catch(x){$('msg').textContent=x.message}};
+onbeforeunload=e=>{if(dirty)e.preventDefault()};
+load(true);setInterval(()=>load(),5000);$('t').focus();
+</script></body></html>
