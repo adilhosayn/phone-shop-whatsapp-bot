@@ -2,3 +2,4 @@
 data/
 *.backup.csv
 cloudflared*
+cloudflared.exe
